@@ -8,5 +8,5 @@ See [LICENSE](LICENSE) for the full text.
 
 **Commercial licensing:** if you want to embed Atlas in a proprietary
 product, or offer it as a hosted service, without AGPL copyleft
-obligations, commercial licenses are available — contact Atharva
+obligations, commercial licenses are available. Contact Atharva
 at atharvaxcode@proton.me.
