@@ -13,7 +13,7 @@ static int64_t signed_dot(int64_t* arr_1, int64_t* arr_2, size_t n) {
 	return out;
 }
 
-double loss_infonce(int64_t* preds, int64_t* E, int pos_id, int* neg_ids, int tokens, size_t embed_dim, size_t n_negs, double temp) {
+double loss_infonce(int64_t* preds, int64_t* E, int pos_id, int* neg_ids, size_t embed_dim, size_t n_negs, double temp) {
 	int64_t* pos = E + pos_id * embed_dim;
 	double s_pos = (double)signed_dot(preds, pos, embed_dim);
 	double max_s = s_pos;
@@ -29,7 +29,7 @@ double loss_infonce(int64_t* preds, int64_t* E, int pos_id, int* neg_ids, int to
 		sum_exp += exp((s_negs[i] - max_s) / temp);
 	}
 
-	return log(sum_exp) - (s_pos / temp) + max_s;
+	return log(sum_exp) - (s_pos / temp) + (max_s / temp);
 }
 
 void grad_infonce(int64_t* preds, double* dpreds, int64_t* E, double* dE, int pos_id, int* neg_ids, size_t embed_dim, size_t n_negs, double temp) {
