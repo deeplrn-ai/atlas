@@ -4,7 +4,7 @@
 #ifndef ATLAS_LOSS_H
 #define ATLAS_LOSS_H
 
-#include "mat.h"
+#include "pmat.h"
 #include <stdint.h>
 
 double loss_infonce(int64_t* preds, int64_t* E, int pos_id, int* neg_ids, int tokens, size_t embed_dim, size_t n_negs, double temp);

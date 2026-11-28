@@ -4,7 +4,7 @@
 #ifndef ATLAS_GEMM_H
 #define ATLAS_GEMM_H
 
-#include "mat.h"
+#include "pmat.h"
 #include <stdint.h>
 
 int64_t tdot_word(uint64_t ma, uint64_t mb, uint64_t sa, uint64_t sb);
