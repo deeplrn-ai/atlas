@@ -19,3 +19,11 @@ uint64_t splitmix_64(void) {
 double rng_uniform(void) {
 	return (splitmix_64() >> 11) * 0x1p-53;
 }
+
+int64_t rand_tern(void) {
+	return (int64_t)(splitmix_64() % 3) - 1;
+}
+
+uint64_t rand_bin(void) {
+	return splitmix_64() & 1ULL;
+}
