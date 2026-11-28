@@ -5,6 +5,9 @@
 #define ATLAS_ARENA_H
 
 #include <sys/mman.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdint.h>
 #include <stddef.h>
 
 typedef struct {
@@ -14,7 +17,7 @@ typedef struct {
 	size_t epoch;
 } Arena;
 
-#define ALIGN_TO_POW2(n, p) ((uintptr_t)n + ((uintptr_t)p - 1)) & (~((uintptr_t)p - 1))
+#define ALIGN_TO_POW2(n, p) (((uintptr_t)n + ((uintptr_t)p - 1)) & (~((uintptr_t)p - 1)))
 
 static inline Arena* arena_init(size_t capacity) {
 	Arena* out = (Arena*)malloc(sizeof(Arena));
@@ -36,7 +39,12 @@ static inline void* arena_alloc_aligned(Arena* arena, size_t size, size_t alignm
 	size_t padding = aligned - raw;
 	size_t new_offset = arena->offset + padding + size;
 
-	if (new_offset > arena->capacity) return NULL;
+	if (new_offset > arena->capacity) {
+		fprintf(stderr, "Alloc exceeds arena capacity\n");
+		return NULL;
+	}
+
+	arena->offset = new_offset;
 
 	return (void*)aligned;
 }
