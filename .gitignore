@@ -56,3 +56,9 @@ dkms.conf
 
 # swapfiles
 *.sw*
+
+# local scratch binaries (keep test sources tracked)
+/main
+/tests/*
+!/tests/*.c
+!/tests/*.h
