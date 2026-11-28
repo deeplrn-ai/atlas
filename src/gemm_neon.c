@@ -18,27 +18,36 @@ void tgemm(PMat* pa, PMat* pb, int64_t* out) {
 			if (pa->nwords == 1) {
 				acc = tdot_word(pa->m[i * pa->nwords], pb->m[j * pb->nwords],
 							pa->s[i * pa->nwords], pb->s[j * pb->nwords]);
+			} else {
+				size_t k = 0;
+				for (; k < pa->nwords - 1; k += 2) {
+					size_t pa_id = i * pa->nwords + k;
+					size_t pb_id = j * pb->nwords + k;
+					uint64x2_t m_a = vld1q_u64(&pa->m[pa_id]);
+					uint64x2_t m_b = vld1q_u64(&pb->m[pb_id]);
+					uint64x2_t s_a = vld1q_u64(&pa->s[pa_id]);
+					uint64x2_t s_b = vld1q_u64(&pb->s[pb_id]);
+					uint64x2_t mand = vandq_u64(m_a, m_b);
+					// cnzct: common non-zero count
+					int64_t cnzct = vaddlvq_u8(vcntq_u8((uint8x16_t)mand));
+					// osct: opposite-sign count
+					int64_t osct = 
+						vaddlvq_u8(vcntq_u8((uint8x16_t)vandq_u64(mand, veorq_u64(s_a, s_b))));
+					acc += cnzct - 2 * osct;
+				}
+				if (k < pa->nwords) {
+					acc += tdot_word(pa->m[i * pa->nwords + k], pb->m[j * pb->nwords + k],
+									pa->s[i * pa->nwords + k], pb->s[j * pb->nwords + k]);
+				}
 			}
-			size_t k = 0;
-			for (; k < pa->nwords - 1; k += 2) {
-				size_t pa_id = i * pa->nwords + k;
-				size_t pb_id = j * pb->nwords + k;
-				uint64x2_t m_a = vld1q_u64(&pa->m[pa_id]);
-				uint64x2_t m_b = vld1q_u64(&pb->m[pb_id]);
-				uint64x2_t s_a = vld1q_u64(&pa->s[pa_id]);
-				uint64x2_t s_b = vld1q_u64(&pb->s[pb_id]);
-				uint64x2_t mand = vandq_u64(m_a, m_b);
-				// cnzct: common non-zero count
-				int64_t cnzct = vaddlvq_u8(vcntq_u8((uint8x16_t)mand));
-				// osct: opposite-sign count
-				int64_t osct = 
-					vaddlvq_u8(vcntq_u8((uint8x16_t)vandq_u64(mand, veorq_u64(s_a, s_b))));
-				acc += cnzct - 2 * osct;
-			}
-			if (k < pa->nwords) {
-				acc += tdot_word(pa->m[i * pa->nwords + k], pb->m[j * pb->nwords + k],
-								pa->s[i * pa->nwords + k], pb->s[j * pb->nwords + k]);
-			}
+			out[i * pb->rows + j] = acc;
 		}
 	}
+}
+
+void ternarize_and_pack(int64_t* in, PMat* out) {
+	for (size_t i = 0; i < out->rows * out->cols; ++i) {
+		in[i] = in[i] > 0 ? 1 : (in[i] < 0 ? -1 : 0);
+	}
+	pack_mat(in, out);
 }
