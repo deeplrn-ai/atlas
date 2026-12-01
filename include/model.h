@@ -19,5 +19,6 @@ typedef struct {
 } RNN;
 
 RNN model_alloc(Config* cfg, Arena* arena);
+void copy_model(Config* cfg, RNN* dest, RNN* src);
 
 #endif
