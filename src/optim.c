@@ -98,7 +98,7 @@ void sync_packed(OptTensor* ot, PMat* dest) {
 		size_t dstc = i % dest->cols;
 		size_t dstid = dstr * dest->nwords + (dstc >> 6);
 		dest->m[dstid] |= (tern != 0) ? (1ULL << (dstc & 63)) : 0;
-		dest->s[dstid] |= (tern > 0) ? (1ULL << (dstc & 63)) : 0;
+		dest->s[dstid] |= (tern < 0) ? (1ULL << (dstc & 63)) : 0;
 	}
 }
 
@@ -118,12 +118,12 @@ void optim_sync(Config* cfg, Optim* optim, RNN* model) {
 		model->b_y[i] = tern_quant(optim->b_y.masters[i]);
 }
 
-void optim_step(Optim* optim, HParams* hp, RNNGrads* grads, double lr, double cbound) {
+void optim_step(Optim* optim, HParams* hp, RNNGrads* grads, double cbound) {
 	optim->t++;
-	optim_step_tensor(&optim->E, hp, grads->dE, lr, cbound, optim->t);
-	optim_step_tensor(&optim->W_he, hp, grads->dW_he, lr, cbound, optim->t);
-	optim_step_tensor(&optim->W_hh, hp, grads->dW_hh, lr, cbound, optim->t);
-	optim_step_tensor(&optim->W_yh, hp, grads->dW_yh, lr, cbound, optim->t);
-	optim_step_tensor(&optim->b_h, hp, grads->db_h, lr, cbound, optim->t);
-	optim_step_tensor(&optim->b_y, hp, grads->db_y, lr, cbound, optim->t);
+	optim_step_tensor(&optim->E, hp, grads->dE, hp->lr_E, cbound, optim->t);
+	optim_step_tensor(&optim->W_he, hp, grads->dW_he, hp->lr_W, cbound, optim->t);
+	optim_step_tensor(&optim->W_hh, hp, grads->dW_hh, hp->lr_W, cbound, optim->t);
+	optim_step_tensor(&optim->W_yh, hp, grads->dW_yh, hp->lr_W, cbound, optim->t);
+	optim_step_tensor(&optim->b_h, hp, grads->db_h, hp->lr_W, cbound, optim->t);
+	optim_step_tensor(&optim->b_y, hp, grads->db_y, hp->lr_W, cbound, optim->t);
 }

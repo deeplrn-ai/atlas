@@ -31,6 +31,6 @@ void optim_step_tensor(OptTensor* ot, HParams* hp, double* grads, double lr, dou
 int64_t tern_quant(float master);
 void sync_packed(OptTensor* ot, PMat* dest);
 void optim_sync(Config* cfg, Optim* optim, RNN* model);
-void optim_step(Optim* optim, HParams* hp, RNNGrads* grads, double lr, double cbound);
+void optim_step(Optim* optim, HParams* hp, RNNGrads* grads, double cbound);
 
 #endif

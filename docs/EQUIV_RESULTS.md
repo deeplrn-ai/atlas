@@ -17,22 +17,34 @@ unused `compare_rel` helper.
 
 ## Configuration
 
+This is the configuration from the original `atlas-rewrite/rewrite` harness.
+
+```c
+Config cfg = {
+    .embed_dim = 32,
+    .hidden_dim = 64,
+    .seq_len = 5,
+    .vocab_size = 65,
+};
+HParams hparams = {
+    .ref = 0,
+    .max_dist = 0,
+    .n_negs = 3,
+    .temp = 1.0,
+    .beta1 = 0.9,
+    .beta2 = 0.999,
+    .eps = 1e-8,
+    .lr_E = 0.03f,
+    .lr_W = 0.03f,
+};
+```
+
 | Field | Value |
 |---|---|
 | Corpus | `data/shakespeare.txt` (1,115,394 bytes, vocab 65) |
-| Config | embed 32 / hidden 64 / seq_len 10 |
-| HParams | n_negs 8, temp 0.5, beta1 0.9, beta2 0.999, eps 1e-8 |
 | Seed | 42 |
 | Training | 200 epochs x 32 windows |
-| lr / cbound | 0.005 / 1.0 |
-
-The learning rate is 0.005 rather than the previously locked 0.03. In this
-rewrite, float masters are seeded from ternary weights, i.e. exactly at the
-`-1`/`+1` clamp boundary. At 0.03 the clamp rectifies nearly every update,
-drives the deployed weights toward zero and the fixed-slice loss rises
-(ratio 2.9473 at seq 10 / 8 negs / temp 0.5). At 0.01 `b_h` trains but loss
-still rises; at 0.003 loss falls but `b_h` never crosses the 0.5 quantisation
-threshold. 0.005 is the tested point where all four G9 bits hold.
+| lr / cbound | 0.03 (E and W) / 1.0 |
 
 ## Results
 
@@ -42,8 +54,8 @@ threshold. 0.005 is the tested point where all four G9 bits hold.
 | Stage B (backward equivalence) | PASS |
 | Stage T (G9 training sanity) | PASS |
 
-Stage T details: loss_init = 30696.067040, loss_final = 14170.173479,
-ratio = 0.4616; changed = 1, bounded = 1, moved = 1, descent = 1.
+Stage T details: loss_init = 5122.032096, loss_final = 1825.310915,
+ratio = 0.3564; changed = 1, bounded = 1, moved = 1, descent = 1.
 
 Two consecutive runs produced byte-identical output, so the determinism check
 is satisfied for the current surface (per-stage verdicts and the fixed-slice
@@ -54,8 +66,15 @@ measured on seen data and is not evidence of held-out generalisation.
 
 ## Engine fixes required to reach these results
 
+- `sync_packed()` in `src/optim.c` marked the sign plane for positive
+  ternaries (`tern > 0`) while `pack_row()` in `src/pmat.c` marks it for
+  negative ternaries (`in_row[i] < 0`). Every optimizer step therefore
+  inverted the sign of all negative packed weights. Corrected to `tern < 0`.
 - `tern_outer()` and `tern_transpose()` in `src/rnn_bwd.c` assigned gradient
   contributions instead of accumulating them, losing all but the last
   timestep.
 - `tern_outer()` was called for `dW_he` with `cfg->embed_dim` as the row count
   instead of `cfg->hidden_dim`, leaving half the hidden rows untrained.
+- `HParams` gained the original `ref`, `max_dist`, `lr_E` and `lr_W` fields;
+  `optim_step()` now applies `lr_E` to embeddings and `lr_W` to weights and
+  biases, matching the original harness.

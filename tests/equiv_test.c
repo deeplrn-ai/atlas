@@ -344,7 +344,7 @@ int stage_t(Fixture* f, Config* cfg, HParams* hp) {
 			zero_grads(cfg, &f->grads);
 			rnn_backward(cfg, &f->model, &f->cache, &f->grads, hp, window, negs);
 
-			optim_step(&f->optim, hp, &f->grads, 0.005, 1.0);
+			optim_step(&f->optim, hp, &f->grads, 1.0);
 			optim_sync(cfg, &f->optim, &f->model);
 
 			epoch_loss[epoch] += f->cache.loss;
@@ -415,28 +415,22 @@ int main(void) {
 	}
 
 	Config cfg = {
-		.seq_len = 10,
 		.embed_dim = 32,
 		.hidden_dim = 64,
+		.seq_len = 5,
+		.vocab_size = 65,
 	};
 	HParams hp = {
-		.n_negs = 8,
-		.temp = 0.5,
+		.ref = 0,
+		.max_dist = 0,
+		.n_negs = 3,
+		.temp = 1.0,
 		.beta1 = 0.9,
 		.beta2 = 0.999,
 		.eps = 1e-8,
+		.lr_E = 0.03f,
+		.lr_W = 0.03f,
 	};
-
-	long fbytes = file_size(CORPUS);
-	if (fbytes <= 0) {
-		fprintf(stderr, "equiv_test: cannot size %s\n", CORPUS);
-		arena_destroy(arena);
-		return 1;
-	}
-
-	int* tmp_tokens = (int*)arena_alloc(arena, (size_t)fbytes * sizeof(int));
-	load_data(CORPUS, &cfg, tmp_tokens);
-	free_vocab();
 
 	Fixture f = fixture_alloc(&cfg, arena);
 	if (fixture_build(&f, &cfg, 42)) {

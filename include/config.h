@@ -5,6 +5,7 @@
 #define ATLAS_CONFIG_H
 
 #include <stddef.h>
+#include <stdint.h>
 
 typedef struct {
 	size_t seq_len;
@@ -14,11 +15,15 @@ typedef struct {
 } Config;
 
 typedef struct {
+	int64_t ref;
+	uint64_t max_dist;
 	size_t n_negs;
 	double temp;
 	double beta1;
 	double beta2;
 	double eps;
+	double lr_E;
+	double lr_W;
 } HParams;
 
 #endif
