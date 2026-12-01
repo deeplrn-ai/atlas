@@ -22,7 +22,7 @@ static void tern_outer(double* dW, PMat* pA_row, double* b_row, size_t b_n) {
 			uint64_t mask = 1ULL << (j & 63);
 			if (pA_row->m[id] & mask) {
 				uint64_t sign = pA_row->s[id] & mask;
-				dW_row[j] = sign ? -b_row[i] : b_row[i];
+				dW_row[j] += sign ? -b_row[i] : b_row[i];
 			}
 		}
 	}
@@ -36,7 +36,7 @@ static void tern_transpose(double* out_row, double* in_row, PMat* pW) {
 			uint64_t mask = 1ULL << (j & 63);
 			if (pW_row.m[id] & mask) {
 				uint64_t sign = pW_row.s[id] & mask;
-				out_row[j] = sign ? -in_row[i] : in_row[i];
+				out_row[j] += sign ? -in_row[i] : in_row[i];
 			}
 		}
 	}
@@ -102,7 +102,7 @@ void rnn_backward(Config* cfg, RNN* model, RNNCache* cache, RNNGrads* grads, HPa
 		for (size_t i = 0; i < cfg->hidden_dim; ++i)
 			grads->db_h[i] += dz[i];
 
-		tern_outer(grads->dW_he, &e_t, dz, cfg->embed_dim);
+		tern_outer(grads->dW_he, &e_t, dz, cfg->hidden_dim);
 
 		tern_transpose(dh_future, dz, &model->pW_hh);
 	}
