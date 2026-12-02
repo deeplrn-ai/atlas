@@ -44,7 +44,13 @@ HParams hparams = {
 | Corpus | `data/shakespeare.txt` (1,115,394 bytes, vocab 65) |
 | Seed | 42 |
 | Training | 200 epochs x 32 windows |
+| Schedule | Grads accumulated over all 32 windows, one optimizer step per epoch |
 | lr / cbound | 0.03 (E and W) / 1.0 |
+
+The original harness zeroes gradients inside its window loop before each
+backward, so only the last window contributes to its epoch update. This test
+intentionally accumulates over all 32 windows instead; the G2 number below is
+therefore not directly comparable to the original's 0.5250.
 
 ## Results
 
@@ -54,8 +60,8 @@ HParams hparams = {
 | Stage B (backward equivalence) | PASS |
 | Stage T (G9 training sanity) | PASS |
 
-Stage T details: loss_init = 5122.032096, loss_final = 1825.310915,
-ratio = 0.3564; changed = 1, bounded = 1, moved = 1, descent = 1.
+Stage T details: loss_init = 4998.309988, loss_final = 570.909824,
+ratio = 0.1142; changed = 1, bounded = 1, moved = 1, descent = 1.
 
 Two consecutive runs produced byte-identical output, so the determinism check
 is satisfied for the current surface (per-stage verdicts and the fixed-slice
@@ -75,6 +81,9 @@ measured on seen data and is not evidence of held-out generalisation.
   timestep.
 - `tern_outer()` was called for `dW_he` with `cfg->embed_dim` as the row count
   instead of `cfg->hidden_dim`, leaving half the hidden rows untrained.
+- `b_y` is now added to the logits in both `src/rnn_fwd.c` and
+  `ref/signed_rnn.c`, matching the original harness. Both paths change
+  identically, so Stage F/B remain bit-exact.
 - `HParams` gained the original `ref`, `max_dist`, `lr_E` and `lr_W` fields;
   `optim_step()` now applies `lr_E` to embeddings and `lr_W` to weights and
   biases, matching the original harness.

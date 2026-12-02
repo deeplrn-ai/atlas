@@ -37,6 +37,9 @@ void rnn_forward(Config* cfg, RNN* model, RNNCache* cache, HParams* hp, int* tok
 		int64_t* y_t = cache->y + t * cfg->embed_dim;
 		tgemm(&h_t, &model->pW_yh, y_t);
 
+		for (size_t i = 0; i < cfg->embed_dim; ++i)
+			y_t[i] += model->b_y[i];
+
 		if (t < cfg->seq_len - 1) {
 			int* neg_ids_t = neg_ids + t * hp->n_negs;
 			cache->loss += loss_infonce(y_t, model->E, tokens[t+1], neg_ids_t, cfg->embed_dim, hp->n_negs, hp->temp);

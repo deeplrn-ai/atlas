@@ -332,23 +332,21 @@ int stage_t(Fixture* f, Config* cfg, HParams* hp) {
 		size_t span = corpus - block;
 		size_t base = span ? (epoch * block) % span : 0;
 		int* negs = (int*)arena_alloc(f->arena, cfg->seq_len * hp->n_negs * sizeof(int));
+		zero_grads(cfg, &f->grads);
+		f->cache.loss = 0;
 		for (size_t w = 0; w < 32; ++w) {
 			size_t start = base + (w * cfg->seq_len);
 			int* window = tokens + start;
 			for (size_t t = 0; t < cfg->seq_len - 1; ++t) {
 				sample_negs(f->cdf, cfg->vocab_size, window[t+1], negs + t * hp->n_negs, hp->n_negs);
 			}
-			
-			f->cache.loss = 0;
+
 			rnn_forward(cfg, &f->model, &f->cache, hp, window, negs);
-			zero_grads(cfg, &f->grads);
 			rnn_backward(cfg, &f->model, &f->cache, &f->grads, hp, window, negs);
-
-			optim_step(&f->optim, hp, &f->grads, 1.0);
-			optim_sync(cfg, &f->optim, &f->model);
-
-			epoch_loss[epoch] += f->cache.loss;
 		}
+		optim_step(&f->optim, hp, &f->grads, 1.0);
+		optim_sync(cfg, &f->optim, &f->model);
+		epoch_loss[epoch] = f->cache.loss;
 	}
 
 	double loss_final = eval_fixed(cfg, hp, f->tokens, &f->model, &f->cache, eval_negs);
