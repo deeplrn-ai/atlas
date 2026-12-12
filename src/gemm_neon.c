@@ -45,6 +45,35 @@ void tgemm(PMat* pa, PMat* pb, int64_t* out) {
 	}
 }
 
+int64_t tmul(PMat* pa, PMat* pb) {
+	int64_t out = 0;
+	for (size_t i = 0; i < pa->rows; ++i) {
+		size_t j = 0;
+		for (; j < pa->nwords - 1; j += 2) {
+			size_t pa_id = i * pa->nwords + j;
+			size_t pb_id = i * pb->nwords + j;
+			uint64x2_t m_a = vld1q_u64(&pa->m[pa_id]);
+			uint64x2_t m_b = vld1q_u64(&pb->m[pb_id]);
+			uint64x2_t s_a = vld1q_u64(&pa->s[pa_id]);
+			uint64x2_t s_b = vld1q_u64(&pb->s[pb_id]);
+			uint64x2_t mand = vandq_u64(m_a, m_b);
+			// cnzct: common non-zero count
+			int64_t cnzct = vaddlvq_u8(vcntq_u8((uint8x16_t)mand));
+			// osct: opposite-sign count
+			int64_t osct = 
+				vaddlvq_u8(vcntq_u8((uint8x16_t)vandq_u64(mand, veorq_u64(s_a, s_b))));
+			out += cnzct - 2 * osct;
+		}
+		if (j < pa->nwords) {
+			out += tdot_word(pa->m[i * pa->nwords + j], 
+						pb->m[i * pb->nwords + j], pa->s[i * pa->nwords + j], 
+						pb->s[i * pb->nwords + j]);
+		}
+	}
+
+	return out;
+}
+
 void ternarize_and_pack(int64_t* in, PMat* out) {
 	for (size_t i = 0; i < out->rows * out->cols; ++i) {
 		in[i] = in[i] > 0 ? 1 : (in[i] < 0 ? -1 : 0);
