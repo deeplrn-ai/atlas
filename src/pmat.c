@@ -4,6 +4,7 @@
 #include "pmat.h"
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 
 static size_t calc_nwords(size_t cols) { return (cols + 63) >> 6; }
 
@@ -37,7 +38,7 @@ void pack_row(int64_t* in_row, uint64_t* m_row, uint64_t* s_row, size_t ncols) {
 	memset(s_row, 0, nwords * sizeof(uint64_t));
 	for (size_t i = 0; i < ncols; ++i) {
 		size_t id = i >> 6;
-		m_row[id] |= (in_row[i] != 0) ? (1ULL << (i  & 63)) : 0;
+		m_row[id] |= (in_row[i] != 0) ? (1ULL << (i & 63)) : 0;
 		s_row[id] |= (in_row[i] < 0) ? (1ULL << (i & 63)) : 0;
 	}
 }
@@ -63,5 +64,25 @@ void unpack_mat(PMat* in, int64_t* out) {
 	for (size_t i = 0; i < in->rows; ++i) {
 		size_t offset = i * in->nwords;
 		unpack_row(in->m + offset, in->s + offset, out + i * in->cols, in->cols);
+	}
+}
+
+void slice_mat(PMat* in, size_t r_idx[3], size_t c_idx[3], PMat* out) {
+	size_t slc_h = (r_idx[1] - r_idx[0] + r_idx[2] - 1) / r_idx[2];
+	size_t slc_w = (c_idx[1] - c_idx[0] + c_idx[2] - 1) / c_idx[2];
+
+	memset(out->m, 0, out->rows * out->nwords * sizeof(uint64_t));
+	memset(out->s, 0, out->rows * out->nwords * sizeof(uint64_t));
+	for (size_t i = r_idx[0], io = 0; i < r_idx[1] && io < slc_h; i += r_idx[2], ++io) {
+		PMat in_row = pmat_get_row(in, i);
+		PMat out_row = pmat_get_row(out, io);
+		for (size_t j = c_idx[0], jo = 0; j < c_idx[1] && jo < slc_w; j += c_idx[2], ++jo) {
+			size_t s_word = j / 64;
+			size_t s_offset = j % 64;
+			size_t d_word = jo / 64;
+			size_t d_offset = jo % 64;
+			out_row.m[d_word] |= ((in_row.m[s_word] >> s_offset) & 1ULL) << d_offset;
+			out_row.s[d_word] |= ((in_row.s[s_word] >> s_offset) & 1ULL) << d_offset;
+		}
 	}
 }
