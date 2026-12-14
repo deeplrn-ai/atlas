@@ -17,6 +17,10 @@ typedef struct {
 	size_t pad;
 	size_t dil;
 	size_t stride;
+	size_t pool_i;
+	size_t pool_j;
+	size_t P_out;
+	size_t p_pad;
 } CNNConfig;
 
 typedef struct {
@@ -34,7 +38,10 @@ typedef struct {
 
 void pad_2d(PMat* in, size_t pad, PMat* out);
 void conv2d_sc(PMat* input, PMat* padded, PMat* kernel, CNNConfig* cfg, int64_t* output, PMat* slc);
-int64_t* conv2d(PTensor* input, PTensor* kernel, int64_t* bias, CNNConfig* cfg, Arena* arena);
+PTensor conv2d(PTensor* input, PTensor* kernel, int64_t* bias, CNNConfig* cfg, Arena* arena);
+void maxpool2d_sc(PMat* input, PMat* padded, CNNConfig* cfg, int64_t* output, PMat* slc);
+PTensor maxpool2d(PTensor* input, CNNConfig* cfg, Arena* arena);
+
 CNNGrads cgrads_alloc(CNNConfig* cfg, Arena* arena);
 CNNGradCache cgcache_alloc(CNNConfig* cfg, Arena* arena);
 void conv2d_bw(PTensor* input, PTensor* kernel, double* delta, PTensor* zt, CNNConfig* cfg, CNNGrads* grads, CNNGradCache* cache);

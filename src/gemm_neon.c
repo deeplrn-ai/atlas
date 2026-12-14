@@ -74,9 +74,13 @@ int64_t tmul(PMat* pa, PMat* pb) {
 	return out;
 }
 
-void ternarize_and_pack(int64_t* in, PMat* out) {
-	for (size_t i = 0; i < out->rows * out->cols; ++i) {
+void ternarize(int64_t* in, size_t n) {
+	for (size_t i = 0; i < n; ++i) {
 		in[i] = in[i] > 0 ? 1 : (in[i] < 0 ? -1 : 0);
 	}
+}
+
+void ternarize_and_pack(int64_t* in, PMat* out) {
+	ternarize(in, out->rows * out->cols);
 	pack_mat(in, out);
 }

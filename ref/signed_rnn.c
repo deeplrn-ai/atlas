@@ -3,6 +3,7 @@
 
 #include "signed_rnn.h"
 #include "loss.h"
+#include "gemm.h"
 #include <string.h>
 #include <stdlib.h>
 #include <math.h>
@@ -64,12 +65,6 @@ void sgemm(int64_t* a, int64_t* b, int64_t* c, size_t a_rows, size_t b_rows, siz
 			}
 			c[i * b_rows + j] = acc;
 		}
-	}
-}
-
-void ternarize(int64_t* src, size_t len) {
-	for (size_t i = 0; i < len; ++i) {
-		src[i] = src[i] > 1 ? 1 : (src[i] < -1 ? -1 : src[i]);
 	}
 }
 

@@ -37,7 +37,7 @@ void conv2d_sc(PMat* input, PMat* padded, PMat* kernel, CNNConfig* cfg, int64_t*
 	}
 }
 
-int64_t* conv2d(PTensor* input, PTensor* kernel, int64_t* bias, CNNConfig* cfg, Arena* arena) {
+PTensor conv2d(PTensor* input, PTensor* kernel, int64_t* bias, CNNConfig* cfg, Arena* arena) {
 	int64_t* output = 
 		(int64_t*)arena_alloc(arena, cfg->C_out * cfg->D_out * cfg->D_out * sizeof(int64_t));
 	memset(output, 0, cfg->C_out * cfg->D_out * cfg->D_out * sizeof(int64_t));
@@ -59,6 +59,44 @@ int64_t* conv2d(PTensor* input, PTensor* kernel, int64_t* bias, CNNConfig* cfg, 
 			out_i[j] += bias[i];
 		}
 	}
+	
+	size_t out_shape[] = {cfg->C_out, cfg->D_out, cfg->D_out};
+	PTensor out = pt_create(arena, out_shape, 3);
+	ternarize(output, cfg->C_out * cfg->D_out * cfg->D_out);
+	pack_tensor(output, &out);
 
-	return output;
+	return out;
+}
+
+void maxpool2d_sc(PMat* input, PMat* padded, CNNConfig* cfg, int64_t* output, PMat* slc) {
+	pad_2d(input, cfg->p_pad, padded);
+
+	for (size_t i = 0; i < cfg->P_out; ++i) {
+		for (size_t j = 0; j < cfg->P_out; ++j) {
+			size_t r_idx[3] = {i * cfg->stride, i * cfg->stride + cfg->pool_i, 1};
+			size_t c_idx[3] = {j * cfg->stride, j * cfg->stride + cfg->pool_j, 1};
+			slice_mat(padded, r_idx, c_idx, slc);
+			output[i * cfg->P_out + j] = max_value(slc);
+		}
+	}
+}
+
+PTensor maxpool2d(PTensor* input, CNNConfig* cfg, Arena* arena) {
+	int64_t* output = 
+		(int64_t*)arena_alloc(arena, cfg->C_out * cfg->P_out * cfg->P_out * sizeof(int64_t));
+	memset(output, 0, cfg->C_out * cfg->P_out * cfg->P_out * sizeof(int64_t));
+
+	PMat padded = pmat_create(arena, input->rows + 2 * cfg->p_pad, input->cols + 2 * cfg->p_pad);
+	PMat slc = pmat_create(arena, cfg->pool_i, cfg->pool_j);
+	for (size_t c = 0; c < cfg->C_out; ++c) {
+		PMat cmat = pt_get_mat(input, c);
+		int64_t* out_c = output + (c * cfg->P_out * cfg->P_out);
+		maxpool2d_sc(&cmat, &padded, cfg, out_c, &slc);
+	}
+
+	size_t out_shape[] = {cfg->C_out, cfg->P_out, cfg->P_out};
+	PTensor out = pt_create(arena, out_shape, 3);
+	pack_tensor(output, &out);
+
+	return out;
 }

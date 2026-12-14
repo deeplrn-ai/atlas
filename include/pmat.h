@@ -20,5 +20,6 @@ void unpack_row(uint64_t* m_row, uint64_t* s_row, int64_t* out_row, size_t ncols
 void pack_mat(int64_t* in, PMat* out);
 void unpack_mat(PMat* in, int64_t* out);
 void slice_mat(PMat* in, size_t r_idx[3], size_t c_idx[3], PMat* out);
+int64_t max_value(PMat* in);
 
 #endif

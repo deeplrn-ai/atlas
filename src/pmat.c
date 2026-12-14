@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <limits.h>
 
 static size_t calc_nwords(size_t cols) { return (cols + 63) >> 6; }
 
@@ -85,4 +86,23 @@ void slice_mat(PMat* in, size_t r_idx[3], size_t c_idx[3], PMat* out) {
 			out_row.s[d_word] |= ((in_row.s[s_word] >> s_offset) & 1ULL) << d_offset;
 		}
 	}
+}
+
+int64_t max_value(PMat* in) {
+	int64_t max = INT_MIN;
+	for (size_t i = 0; i < in->rows; ++i) {
+		PMat in_row = pmat_get_row(in, i);
+		for (size_t j = 0; j < in->cols; ++j) {
+			size_t id = j >> 6;
+			uint64_t mask = 1ULL << (j & 63);
+			if (in_row.s[id] & mask)
+				max = -1 > max ? -1 : max;
+			else if (in_row.m[id] & mask)
+				max = 1 > max ? 1 : max;
+			else
+				max = 0 > max ? 0 : max;
+		}
+	}
+
+	return max;
 }
