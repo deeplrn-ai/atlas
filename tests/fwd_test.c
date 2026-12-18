@@ -170,7 +170,7 @@ int main(void) {
 	}
 
 	// Gate 2: ternary model == dense model equivalence
-	RNNCache cache = cache_alloc(arena, &cfg);
+	RNNCache cache = cache_alloc(&cfg, &hp, arena);
 	DRNNCache dcache = dcache_alloc(&cfg, arena);
 
 	double tlosses[200];

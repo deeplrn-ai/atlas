@@ -6,6 +6,7 @@
 
 #include "arena.h"
 #include "config.h"
+#include "loss.h"
 #include <stddef.h>
 #include <stdint.h>
 
@@ -24,6 +25,7 @@ typedef struct {
 	int64_t* z;
 	int64_t* y;
 	double loss;
+	INCECache icache;
 } SRNNCache;
 
 typedef struct {
@@ -36,7 +38,7 @@ typedef struct {
 } SRNNGrads;
 
 SRNN smodel_alloc(Config* cfg, Arena* arena);
-SRNNCache scache_alloc(Config* cfg, Arena* arena);
+SRNNCache scache_alloc(Config* cfg, HParams* hp, Arena* arena);
 SRNNGrads sgrads_alloc(Config* cfg, Arena* arena);
 void zero_sgrads(Config* cfg, SRNNGrads* grads);
 void sgemm(int64_t* a, int64_t* b, int64_t* c, size_t a_rows, size_t b_rows, size_t fan_in);

@@ -70,13 +70,13 @@ typedef struct {
 	double cdf[TOKENIZER_MAX_VOCAB];
 } Fixture;
 
-static Fixture fixture_alloc(Config* cfg, Arena* arena) {
+static Fixture fixture_alloc(Config* cfg, HParams* hp, Arena* arena) {
 	Fixture out;
 	out.model = model_alloc(cfg, arena);
 	out.smodel = smodel_alloc(cfg, arena);
 
-	out.cache = cache_alloc(arena, cfg);
-	out.scache = scache_alloc(cfg, arena);
+	out.cache = cache_alloc(cfg, hp, arena);
+	out.scache = scache_alloc(cfg, hp, arena);
 
 	out.grads = grads_alloc(cfg, arena);
 	out.sgrads = sgrads_alloc(cfg, arena);
@@ -230,9 +230,9 @@ int stage_f(Fixture* f, Config* cfg, HParams* hp) {
 			int64_t hunp[(cfg->seq_len + 1) * cfg->hidden_dim];
 			unpack_mat(&f->cache.h, hunp);
 
-			failed |= compare_int("z", f->cache.z, f->scache.z, cfg->seq_len * cfg->hidden_dim);
-			failed |= compare_int("h", hunp, f->scache.h, (cfg->seq_len + 1) * cfg->hidden_dim);
-			failed |= compare_int("y", f->cache.y, f->scache.y, cfg->seq_len * cfg->embed_dim);
+			failed |= compare_int("z", f->cache.z, f->scache.z, (cfg->seq_len - 1) * cfg->hidden_dim);
+			failed |= compare_int("h", hunp, f->scache.h, cfg->seq_len * cfg->hidden_dim);
+			failed |= compare_int("y", f->cache.y, f->scache.y, (cfg->seq_len - 1) * cfg->embed_dim);
 			failed |= compare_exact("loss", &f->cache.loss, &f->scache.loss, 1, sizeof(double));
 		}
 	}
@@ -430,7 +430,7 @@ int main(void) {
 		.lr_W = 0.03f,
 	};
 
-	Fixture f = fixture_alloc(&cfg, arena);
+	Fixture f = fixture_alloc(&cfg, &hp, arena);
 	if (fixture_build(&f, &cfg, 42)) {
 		arena_destroy(arena);
 		return 1;

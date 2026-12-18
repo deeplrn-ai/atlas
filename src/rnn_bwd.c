@@ -79,7 +79,7 @@ void rnn_backward(Config* cfg, RNN* model, RNNCache* cache, RNNGrads* grads, HPa
 		memset(dy, 0.0, sizeof(dy));
 
 		int64_t* y_t = cache->y + t * cfg->embed_dim;
-		grad_infonce(y_t, dy, model->E, grads->dE, tokens[t + 1], neg_ids + t * hp->n_negs, cfg->embed_dim, hp->n_negs, hp->temp);
+		grad_infonce(y_t, dy, model->E, grads->dE, neg_ids + t * hp->n_negs, cfg->embed_dim, hp->n_negs, hp->temp, t, &cache->icache);
 
 		for (size_t i = 0; i < cfg->embed_dim; ++i)
 			grads->db_y[i] += dy[i];

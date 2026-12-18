@@ -16,7 +16,9 @@ PMat pmat_create(Arena* arena, size_t rows, size_t cols) {
 	out.nwords = calc_nwords(cols);
 
 	out.m = (uint64_t*)arena_alloc(arena, rows * out.nwords * sizeof(uint64_t));
+	memset(out.m, 0, rows * out.nwords * sizeof(uint64_t));
 	out.s = (uint64_t*)arena_alloc(arena, rows * out.nwords * sizeof(uint64_t));
+	memset(out.s, 0, rows * out.nwords * sizeof(uint64_t));
 
 	return out;
 }

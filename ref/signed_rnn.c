@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 #include "signed_rnn.h"
-#include "loss.h"
 #include "gemm.h"
 #include <string.h>
 #include <stdlib.h>
@@ -20,7 +19,7 @@ SRNN smodel_alloc(Config* cfg, Arena* arena) {
 	return out;
 }
 
-SRNNCache scache_alloc(Config* cfg, Arena* arena) {
+SRNNCache scache_alloc(Config* cfg, HParams* hp, Arena* arena) {
 	SRNNCache out;
 	out.hi = (int64_t*)arena_alloc(arena, cfg->hidden_dim * sizeof(int64_t));
 	out.h = (int64_t*)arena_alloc(arena, (cfg->seq_len + 1) * cfg->hidden_dim * sizeof(int64_t));
@@ -29,7 +28,8 @@ SRNNCache scache_alloc(Config* cfg, Arena* arena) {
 	out.z = (int64_t*)arena_alloc(arena, cfg->seq_len * cfg->hidden_dim * sizeof(int64_t));
 	out.y = (int64_t*)arena_alloc(arena, cfg->seq_len * cfg->embed_dim * sizeof(int64_t));
 	out.loss = 0;
-
+	out.icache = icache_alloc(cfg, hp, arena);
+	
 	return out;
 }
 
@@ -69,7 +69,7 @@ void sgemm(int64_t* a, int64_t* b, int64_t* c, size_t a_rows, size_t b_rows, siz
 }
 
 void signed_fwd(Config* cfg, SRNN* model, SRNNCache* cache, HParams* hp, int* tokens, int* neg_ids) {
-	for (size_t t = 0; t < cfg->seq_len; ++t) {
+	for (size_t t = 0; t < cfg->seq_len - 1; ++t) {
 		int64_t* e_t = model->E + tokens[t] * cfg->embed_dim;
 		sgemm(e_t, model->W_he, cache->hi, 1, cfg->hidden_dim, cfg->embed_dim);
 
@@ -89,10 +89,8 @@ void signed_fwd(Config* cfg, SRNN* model, SRNNCache* cache, HParams* hp, int* to
 		for (size_t i = 0; i < cfg->embed_dim; ++i)
 			y_t[i] += model->b_y[i];
 
-		if (t < cfg->seq_len - 1) {
-			int* neg_ids_t = neg_ids + t * hp->n_negs;
-			cache->loss += loss_infonce(y_t, model->E, tokens[t+1], neg_ids_t, cfg->embed_dim, hp->n_negs, hp->temp);		
-		}
+		int* neg_ids_t = neg_ids + t * hp->n_negs;
+		cache->loss += loss_infonce(y_t, model->E, NULL, tokens[t+1], neg_ids_t, cfg->embed_dim, hp->n_negs, hp->temp, t, &cache->icache);		
 	}
 }
 
@@ -116,7 +114,7 @@ void signed_bwd(Config* cfg, SRNN* model, SRNNCache* cache, SRNNGrads* grads, HP
 		memset(dy, 0, sizeof(dy));
 
 		
-		grad_infonce(cache->y + t * cfg->embed_dim, dy, model->E, grads->dE, tokens[t+1], neg_ids + t * hp->n_negs, cfg->embed_dim, hp->n_negs, hp->temp);
+		grad_infonce(cache->y + t * cfg->embed_dim, dy, model->E, grads->dE, neg_ids + t * hp->n_negs, cfg->embed_dim, hp->n_negs, hp->temp, t, &cache->icache);
 
 		for (size_t i = 0; i < cfg->embed_dim; ++i) {
 			grads->db_y[i] += dy[i];

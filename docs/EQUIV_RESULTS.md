@@ -5,15 +5,14 @@ Date: 2026-12-02
 ## Build and run
 
 ```
-cc -O2 -std=c11 -Wall -Wextra -Iinclude -Iref \
-  tests/equiv_test.c src/data.c src/gemm_neon.c src/loss.c src/model.c \
-  src/optim.c src/pmat.c src/rng.c src/rnn_bwd.c src/rnn_fwd.c src/token.c \
-  ref/signed_rnn.c -lm -o tests/equiv_test
-./tests/equiv_test
+make
+make test
+make fwd-test
 ```
 
-Run from the repository root on arm64 (NEON). The only build warning is the
-unused `compare_rel` helper.
+`make` builds `tests/equiv_test` and `tests/fwd_test`. Run from the repository
+root on arm64 (NEON). The only build warning is the unused `compare_rel`
+helper.
 
 ## Configuration
 
@@ -65,7 +64,9 @@ ratio = 0.1142; changed = 1, bounded = 1, moved = 1, descent = 1.
 
 Two consecutive runs produced byte-identical output, so the determinism check
 is satisfied for the current surface (per-stage verdicts and the fixed-slice
-loss trajectory).
+loss trajectory). The multi-word GEMM path was also verified at
+`hidden_dim = 128` and `129` (even/odd output counts, with word and output
+tails); the canonical config was restored afterward.
 
 Caveat: the fixed-slice eval overlaps the training windows. G2/G9 descent is
 measured on seen data and is not evidence of held-out generalisation.
@@ -87,3 +88,27 @@ measured on seen data and is not evidence of held-out generalisation.
 - `HParams` gained the original `ref`, `max_dist`, `lr_E` and `lr_W` fields;
   `optim_step()` now applies `lr_E` to embeddings and `lr_W` to weights and
   biases, matching the original harness.
+
+## Forward-path optimizations
+
+- The hidden projection accumulates directly into `cache->z` through
+  `tgemm` and `tgemm_acc`; the `ha`/`hr` scratch buffers and their extra add
+  pass are gone.
+- `tgemm_bias()` folds `b_y` into the output projection, removing a separate
+  bias loop.
+- Ternarization and packing are fused into the hidden-bias loop; `PMat` rows
+  are cleared with a correctly sized `nwords` memset before their M/S bits are
+  OR-ed.
+- `tgemm_impl()` shares one body across overwrite, accumulate and bias modes.
+  For `nwords > 1` it interleaves adjacent outputs and reuses the loaded `pa`
+  M/S words; horizontal popcount reductions are deferred into `uint16x8_t`
+  accumulators and reduced once per accumulator. `nwords == 1` keeps the
+  scalar `tdot_word` path; a microbenchmark found no gain from a NEON
+  single-word dot.
+- InfoNCE scores are cached in `INCECache` so backward does not recompute
+  them. The packed path computes scores from the packed `E` planes in one
+  pass over `embed_dim`, reusing each logit across positive and negative
+  rows; the signed reference keeps `signed_dot`.
+- The final timestep is skipped in both forward paths because it feeds no
+  loss and no backward step; Stage F comparisons cover only the written rows.
+- `pmat_create()` zeroes both bit planes, so packed state rows start clean.
