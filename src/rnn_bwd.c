@@ -14,7 +14,7 @@ static void tern_ste(int64_t* z_row, double* mask_row, size_t n) {
 	}
 }
 
-static void tern_outer(double* dW, PMat* pA_row, double* b_row, size_t b_n) {
+/* static void tern_outer(double* dW, PMat* pA_row, double* b_row, size_t b_n) {
 	for (size_t i = 0; i < b_n; ++i) {
 		double* dW_row = dW + i * pA_row->cols;
 		for (size_t j = 0; j < pA_row->cols; ++j) {
@@ -23,6 +23,20 @@ static void tern_outer(double* dW, PMat* pA_row, double* b_row, size_t b_n) {
 			if (pA_row->m[id] & mask) {
 				uint64_t sign = pA_row->s[id] & mask;
 				dW_row[j] += sign ? -b_row[i] : b_row[i];
+			}
+		}
+	}
+} */
+
+static void tern_outer(double* dW, PMat* pA_row, double* b_row, size_t b_n) {
+	for (size_t i = 0; i < pA_row->cols; ++i) {
+		size_t id = i >> 6;
+		uint64_t mask = 1ULL << (i & 63);
+		if (pA_row->m[id] & mask) {
+			uint64_t sign = pA_row->s[id] & mask;
+			for (size_t j = 0; j < b_n; ++j) {
+				double* dW_row = dW + j * pA_row->cols;
+				dW_row[i] += sign ? -b_row[j] : b_row[j];
 			}
 		}
 	}

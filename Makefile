@@ -7,6 +7,7 @@ ENGINE_SRCS = src/data.c src/gemm_neon.c src/loss.c src/model.c \
 
 EQUIV_SRCS = tests/equiv_test.c $(ENGINE_SRCS) ref/signed_rnn.c
 FWD_SRCS = tests/fwd_test.c $(ENGINE_SRCS) ref/dense_rnn.c
+BENCH_SRCS = tests/bench.c $(ENGINE_SRCS) ref/signed_rnn.c
 
 HEADERS = include/arena.h include/config.h include/data.h include/gemm.h \
 	include/loss.h include/model.h include/optim.h include/pmat.h \
@@ -15,8 +16,9 @@ HEADERS = include/arena.h include/config.h include/data.h include/gemm.h \
 
 EQUIV_BIN = tests/equiv_test
 FWD_BIN = tests/fwd_test
+BENCH_BIN = tests/bench
 
-.PHONY: all test fwd-test clean
+.PHONY: all test fwd-test bench clean
 
 all: $(EQUIV_BIN) $(FWD_BIN)
 
@@ -32,5 +34,11 @@ test: $(EQUIV_BIN)
 fwd-test: $(FWD_BIN)
 	./$(FWD_BIN)
 
+$(BENCH_BIN): $(BENCH_SRCS) $(HEADERS)
+	$(CC) $(CFLAGS) $(BENCH_SRCS) $(LDLIBS) -o $@
+
+bench: $(BENCH_BIN)
+	./$(BENCH_BIN)
+
 clean:
-	rm -f $(EQUIV_BIN) $(FWD_BIN)
+	rm -f $(EQUIV_BIN) $(FWD_BIN) $(BENCH_BIN)
